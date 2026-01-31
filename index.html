@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="jv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bala Basa - Unggah Ungguh Basa Jawa</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            background-color: #f0fdf4;
+            user-select: none;
+        }
+
+        /* Animasi Splash */
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: scale(0.9); }
+            20% { opacity: 1; transform: scale(1); }
+            80% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.1); }
+        }
+
+        .splash-anim {
+            animation: fadeInOut 4s ease-in-out forwards;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .interactive {
+            pointer-events: auto;
+        }
+
+        .btn-game {
+            background: linear-gradient(to bottom, #fbbf24, #d97706);
+            border: 4px solid #fff;
+            box-shadow: 0 6px 0 #92400e;
+            transition: all 0.1s;
+        }
+        .btn-game:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #92400e;
+        }
+
+        .btn-topic {
+            background: linear-gradient(to bottom, #38bdf8, #0284c7);
+            border: 3px solid #fff;
+            box-shadow: 0 5px 0 #075985;
+        }
+        .btn-topic:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #075985;
+        }
+        
+        /* Tombol Home Kecil */
+        .btn-home-small {
+            background: linear-gradient(to bottom, #22c55e, #15803d);
+            border: 2px solid #fff;
+            box-shadow: 0 3px 0 #14532d;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.1s;
+            cursor: pointer;
+        }
+        .btn-home-small:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #14532d;
+        }
+
+        #titleScreen {
+            /* Background Title Screen Updated to new URL */
+            background-image: url('https://i.imgur.com/0SCLHAX.jpg'); 
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(5px);
+            border-radius: 20px;
+            border: 2px solid rgba(255,255,255,0.9);
+        }
+
+        .mute-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: white;
+            border: 3px solid #fbbf24;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #d97706;
+            cursor: pointer;
+            z-index: 100;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.1s;
+        }
+        .mute-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- AUDIO ELEMENTS -->
+    <audio id="bgmAudio" loop>
+        <source src="https://github.com/erlinagurujawa-pixel/cublaksuweng/raw/refs/heads/main/Cublak%20Cublak%20Suweng%20%20Gamelan%20%20Instrumental.mp3" type="audio/mpeg">
+    </audio>
+    <!-- SFX: Pop untuk Balon Pecah -->
+    <audio id="sfxPop" preload="auto">
+        <source src="https://opengameart.org/sites/default/files/pop_0.ogg" type="audio/ogg">
+    </audio>
+    <!-- SFX: Bling untuk Jawaban Benar -->
+    <audio id="sfxCorrect" preload="auto">
+        <source src="https://github.com/erlinagurujawa-pixel/jawabbener/raw/refs/heads/main/ding-402325.mp3" type="audio/mpeg">
+    </audio>
+    <!-- SFX: Buzz untuk Jawaban Salah -->
+    <audio id="sfxWrong" preload="auto">
+        <source src="https://github.com/erlinagurujawa-pixel/jawabansalah/raw/refs/heads/main/notification-error-427345.mp3" type="audio/mpeg">
+    </audio>
+    <!-- SFX: Win Jingle -->
+    <audio id="sfxWin" preload="auto">
+        <source src="https://opengameart.org/sites/default/files/Jingle_Win_00.mp3" type="audio/mp3">
+    </audio>
+
+    <button id="muteBtn" class="mute-btn interactive hidden" onclick="toggleMute()">
+        <i id="muteIcon" class="fas fa-volume-up"></i>
+    </button>
+
+    <!-- 1. SPLASH SCREEN -->
+    <div id="splashScreen" class="absolute inset-0 z-50 bg-gradient-to-br from-purple-600 to-blue-500 flex flex-col justify-center items-center text-white">
+        <div class="splash-anim text-center p-8">
+            <p class="text-2xl mb-2 font-light tracking-widest">karakit dening</p>
+            <h1 class="text-4xl md:text-6xl font-bold text-yellow-300 drop-shadow-md">NOOR ERLINA LIDIASTUTI, S. Pd</h1>
+        </div>
+    </div>
+
+    <!-- 2. TITLE SCREEN -->
+    <div id="titleScreen" class="hidden absolute inset-0 z-40 flex flex-col justify-end pb-4 items-center">
+        <!-- Changed to goToTopicSelect -->
+        <button onclick="goToTopicSelect()" class="interactive btn-game text-white font-bold py-4 px-12 rounded-full text-2xl w-64 shadow-2xl animate-bounce">
+            Mlebet
+        </button>
+    </div>
+
+    <!-- 3. TOPIC SELECT (Sekarang urutan ke-1 setelah Title) -->
+    <div id="topicScreen" class="hidden absolute inset-0 z-30 bg-amber-50 flex flex-col justify-center items-center p-4">
+        <!-- Tombol Home Pojok Kiri Atas -->
+        <div class="absolute top-4 left-4 interactive">
+            <button onclick="backToTitle()" class="btn-home-small">
+                <i class="fas fa-home"></i> Omah
+            </button>
+        </div>
+
+        <h2 class="text-3xl md:text-4xl font-bold text-amber-800 mb-6">Pilih Topik Sinau</h2>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4 interactive max-w-4xl w-full">
+            <!-- Buttons now call selectTopic instead of startGame -->
+            <button onclick="selectTopic('angka')" class="btn-topic bg-gradient-to-br from-red-400 to-red-600 text-white font-bold py-6 rounded-xl text-xl shadow-lg">
+                Angka
+            </button>
+            <button onclick="selectTopic('warna')" class="btn-topic bg-gradient-to-br from-orange-400 to-orange-600 text-white font-bold py-6 rounded-xl text-xl shadow-lg">
+                Warna
+            </button>
+            <button onclick="selectTopic('awak')" class="btn-topic bg-gradient-to-br from-yellow-400 to-yellow-600 text-white font-bold py-6 rounded-xl text-xl shadow-lg">
+                Perangan Awak
+            </button>
+            <button onclick="selectTopic('aran')" class="btn-topic bg-gradient-to-br from-green-400 to-green-600 text-white font-bold py-6 rounded-xl text-xl shadow-lg">
+                Tembung Aran
+            </button>
+            <button onclick="selectTopic('kriya')" class="btn-topic bg-gradient-to-br from-blue-400 to-blue-600 text-white font-bold py-6 rounded-xl text-xl shadow-lg">
+                Tembung Kriya
+            </button>
+            <button onclick="selectTopic('aplikasi')" class="btn-topic bg-gradient-to-br from-purple-400 to-purple-600 text-white font-bold py-6 rounded-xl text-xl shadow-lg">
+                Penerapan
+            </button>
+        </div>
+         <button onclick="backToTitle()" class="mt-8 text-gray-500 font-bold hover:text-gray-700 interactive">Bali Omah</button>
+    </div>
+
+    <!-- 4. MODE SELECT (Sekarang urutan ke-2 setelah Pilih Topik) -->
+    <div id="modeScreen" class="hidden absolute inset-0 z-30 bg-sky-100 flex flex-col justify-center items-center">
+        <!-- Tombol Home Pojok Kiri Atas -->
+        <div class="absolute top-4 left-4 interactive">
+            <button onclick="backToTitle()" class="btn-home-small">
+                <i class="fas fa-home"></i> Omah
+            </button>
+        </div>
+
+        <h2 class="text-4xl font-bold text-sky-800 mb-8">Pilih Pemain</h2>
+        <div class="flex gap-8 flex-wrap justify-center interactive">
+            <!-- Buttons now call startGameWithMode -->
+            <button onclick="startGameWithMode(1)" class="btn-topic text-white font-bold py-8 px-10 rounded-2xl text-2xl w-64 hover:scale-105 transition">
+                1 Player<br><span class="text-sm font-normal">(Sinau Mandiri)</span>
+            </button>
+            <button onclick="startGameWithMode(2)" class="btn-game text-white font-bold py-8 px-10 rounded-2xl text-2xl w-64 hover:scale-105 transition">
+                2 Players<br><span class="text-sm font-normal">(Tandhing Kanca)</span>
+            </button>
+        </div>
+        <!-- Tombol Kembali ke Pilih Topik -->
+        <button onclick="goToTopicSelect()" class="mt-12 text-gray-500 font-bold hover:text-gray-700 interactive">Bali Pilih Topik</button>
+    </div>
+
+    <!-- 5. GAME UI OVERLAY -->
+    <div id="gameUI" class="hidden ui-layer justify-between p-4 pointer-events-none">
+        <div class="absolute top-0 left-0 w-full p-2 flex justify-between items-start pointer-events-none z-10">
+            <div id="p1ScoreBox" class="bg-white/90 border-4 border-blue-400 rounded-xl p-3 shadow-md">
+                <p class="text-xs text-blue-800 font-bold uppercase">Pemain 1</p>
+                <p id="scoreP1" class="text-3xl font-black text-blue-600">0</p>
+            </div>
+            
+            <div class="glass-card px-6 py-3 mx-2 flex-1 text-center border-b-4 border-pink-300 max-w-2xl">
+                <p id="questionText" class="text-xl md:text-3xl font-bold text-gray-800">Soal</p>
+                <p id="instructionText" class="text-sm text-gray-600 mt-1">Pilihen jawaban ing balon!</p>
+            </div>
+
+            <div id="p2ScoreBox" class="hidden bg-white/90 border-4 border-orange-400 rounded-xl p-3 shadow-md">
+                <p class="text-xs text-orange-800 font-bold uppercase">Pemain 2</p>
+                <p id="scoreP2" class="text-3xl font-black text-orange-600">0</p>
+            </div>
+            
+            <button onclick="endGame()" class="interactive bg-red-500 hover:bg-red-600 text-white rounded-full w-10 h-10 font-bold shadow ml-2">X</button>
+        </div>
+        
+        <div id="splitDivider" class="hidden absolute top-0 left-1/2 w-1 h-full bg-gray-400/50 border-l-2 border-dashed border-gray-600"></div>
+    </div>
+
+    <!-- 6. GAME OVER SCREEN -->
+    <div id="gameOverScreen" class="hidden absolute inset-0 z-50 bg-black/60 backdrop-blur-sm flex flex-col justify-center items-center text-white">
+        <div class="bg-white text-gray-800 p-8 rounded-3xl text-center max-w-md w-full border-8 border-yellow-400 animate-bounce-in">
+            <h2 class="text-4xl font-bold text-pink-600 mb-2">PINTAR!</h2>
+            <p class="text-lg mb-6">Sampun rampung sinaune.</p>
+            
+            <div class="flex justify-around mb-8">
+                <div class="text-center">
+                    <p class="text-sm font-bold text-gray-500">Pemain 1</p>
+                    <p id="finalScoreP1" class="text-5xl font-black text-blue-500">0</p>
+                </div>
+                <div id="finalScoreP2Container" class="hidden text-center">
+                    <p class="text-sm font-bold text-gray-500">Pemain 2</p>
+                    <p id="finalScoreP2" class="text-5xl font-black text-orange-500">0</p>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3 interactive">
+                <button onclick="goToTopicSelect()" class="bg-green-500 text-white font-bold py-3 rounded-xl hover:bg-green-600 shadow-lg">Main Meneh</button>
+                <button onclick="backToTitle()" class="bg-gray-200 text-gray-600 font-bold py-3 rounded-xl hover:bg-gray-300">Bali Omah</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CANVAS -->
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        // DATA BANK SOAL
+        const gameData = {
+            angka: [
+                { q: "Ngoko: Siji", a: "Setunggal", w: ["Kalih", "Sekawan", "Gangsal"] },
+                { q: "Ngoko: Loro", a: "Kalih", w: ["Setunggal", "Tiga", "Sekawan"] },
+                { q: "Ngoko: Telu", a: "Tiga", w: ["Sekawan", "Gangsal", "Kalih"] },
+                { q: "Ngoko: Papat", a: "Sekawan", w: ["Tiga", "Gangsal", "Enem"] },
+                { q: "Ngoko: Lima", a: "Gangsal", w: ["Sekawan", "Pitu", "Sanga"] },
+                { q: "Ngoko: Sepuluh", a: "Sedasa", w: ["Sanga", "Wolu", "Pitu"] },
+                { q: "Ngoko: Selawe", a: "Selangkung", w: ["Seket", "Gangsal", "Satus"] },
+                { q: "Ngoko: Seket", a: "Seket", w: ["Selangkung", "Satus", "Sewu"] },
+            ],
+            warna: [
+                { q: "Ngoko: Putih", a: "Pethak", w: ["Abrit", "Cemeng", "Jenar"] },
+                { q: "Ngoko: Abang", a: "Abrit", w: ["Pethak", "Ijem", "Cemeng"] },
+                { q: "Ngoko: Ijo", a: "Ijem", w: ["Jenar", "Abrit", "Pethak"] },
+                { q: "Ngoko: Ireng", a: "Cemeng", w: ["Pethak", "Abrit", "Ijem"] },
+                { q: "Ngoko: Kuning", a: "Jenar", w: ["Ijem", "Cemeng", "Abrit"] },
+            ],
+            awak: [
+                { q: "Krama: Sirah", a: "Mustaka", w: ["Asta", "Soca", "Talingan"] },
+                { q: "Krama: Mripat", a: "Soca", w: ["Grana", "Lathi", "Rikma"] },
+                { q: "Krama: Irung", a: "Grana", w: ["Soca", "Talingan", "Waja"] },
+                { q: "Krama: Kuping", a: "Talingan", w: ["Mustaka", "Asta", "Suku"] },
+                { q: "Krama: Tangan", a: "Asta", w: ["Suku", "Rikma", "Waja"] },
+                { q: "Krama: Sikil", a: "Ampeyan", w: ["Asta", "Mustaka", "Grana"] },
+                { q: "Krama: Rambut", a: "Rikma", w: ["Waja", "Soca", "Lathi"] },
+            ],
+            aran: [
+                { q: "Omah (Krama)", a: "Griya", w: ["Peken", "Sawah", "Latar"] },
+                { q: "Dalan (Krama)", a: "Margi", w: ["Griya", "Peken", "Sawah"] },
+                { q: "Pasar (Krama)", a: "Peken", w: ["Griya", "Margi", "Latar"] },
+                { q: "Banyu (Krama)", a: "Toya", w: ["Gendis", "Wos", "Sekul"] },
+                { q: "Gula (Krama)", a: "Gendis", w: ["Toya", "Wos", "Sekul"] },
+                { q: "Sega (Krama)", a: "Sekul", w: ["Toya", "Gendis", "Ulam"] },
+            ],
+            kriya: [
+                { q: "Mangan (Krama Alus)", a: "Dhahar", w: ["Nedha", "Minum", "Sare"] },
+                { q: "Ngombe (Krama Alus)", a: "Ngunjuk", w: ["Dhahar", "Sare", "Siram"] },
+                { q: "Turu (Krama Alus)", a: "Sare", w: ["Tilem", "Lungguh", "Tangi"] },
+                { q: "Lunga (Krama Alus)", a: "Tindak", w: ["Kesah", "Wangsul", "Rawuh"] },
+                { q: "Tejan (Krama Alus)", a: "Rawuh", w: ["Dugi", "Tindak", "Kondur"] },
+                { q: "Mulih (Krama Alus)", a: "Kondur", w: ["Wangsul", "Tindak", "Rawuh"] },
+                { q: "Mandi (Krama Alus)", a: "Siram", w: ["Adus", "Sare", "Dhahar"] },
+                { q: "Lunguh (Krama Alus)", a: "Pinarak", w: ["Lenggah", "Tindak", "Jumeneng"] },
+            ],
+            aplikasi: [
+                { q: "Bapak ... kopi (Minum)", a: "Ngunjuk", w: ["Ngombe", "Mimik", "Dhahar"] },
+                { q: "Eyang ... koran (Membaca)", a: "Maos", w: ["Maca", "Nerat", "Ningali"] },
+                { q: "Ibu ... saking pasar (Pulang)", a: "Kondur", w: ["Mulih", "Wangsul", "Tindak"] },
+                { q: "Pak Guru ... ing kelas (Berdiri)", a: "Jumeneng", w: ["Ngadek", "Pinarak", "Lenggah"] },
+                { q: "Adhik ... dolanan (Minta)", a: "Nyuwun", w: ["Njaleuk", "Mundhut", "Paring"] },
+            ]
+        };
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        // ASSETS - Memperbaiki urutan loading
+        const gameBg = new Image();
+        let bgLoaded = false;
+        
+        // Pasang listener DULU sebelum set src
+        gameBg.onload = () => { bgLoaded = true; };
+        gameBg.onerror = () => { console.log("Gagal memuat gambar background"); };
+        
+        // Background Gameplay Updated to new URL
+        gameBg.src = 'https://i.imgur.com/jH9iHkj.jpg';
+
+        // AUDIO
+        const bgm = document.getElementById('bgmAudio');
+        bgm.volume = 0.4;
+        const sfxPop = document.getElementById('sfxPop');
+        const sfxCorrect = document.getElementById('sfxCorrect');
+        const sfxWrong = document.getElementById('sfxWrong');
+        const sfxWin = document.getElementById('sfxWin');
+        let isMuted = false;
+
+        // STATE
+        let gameState = 'SPLASH'; 
+        let gameMode = 1;
+        let currentTopic = '';
+        let scoreP1 = 0;
+        let scoreP2 = 0;
+        let currentQuestion = null;
+        let balloons = [];
+        let particles = [];
+        let animationId;
+        let lastSpawn = 0;
+        let spawnInterval = 1500;
+        let questionIndex = 0;
+        let topicQuestions = [];
+        let isTransitioning = false;
+        const balloonColors = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#ec4899', '#f97316'];
+
+        // INIT SAFE
+        function initGame() {
+            resize();
+            // Start Timer immediately independent of assets
+            setTimeout(() => {
+                const splash = document.getElementById('splashScreen');
+                if(splash) splash.style.display = 'none';
+                
+                const title = document.getElementById('titleScreen');
+                if(title) {
+                    title.classList.remove('hidden');
+                    title.style.display = 'flex';
+                }
+                
+                const muteBtn = document.getElementById('muteBtn');
+                if(muteBtn) muteBtn.classList.remove('hidden');
+                
+                gameState = 'TITLE';
+            }, 4000);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initGame);
+        } else {
+            initGame();
+        }
+
+        window.addEventListener('resize', resize);
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        // AUDIO CONTROLS
+        function toggleMute() {
+            isMuted = !isMuted;
+            const icon = document.getElementById('muteIcon');
+            
+            if (isMuted) {
+                bgm.pause();
+                sfxWin.pause();
+                icon.classList.remove('fa-volume-up');
+                icon.classList.add('fa-volume-mute');
+            } else {
+                if (gameState === 'PLAYING') {
+                    bgm.play().catch(e => console.log("Audio auto-play prevented"));
+                }
+                icon.classList.remove('fa-volume-mute');
+                icon.classList.add('fa-volume-up');
+            }
+        }
+
+        function playSound(type) {
+            if (isMuted) return;
+            try {
+                if (type === 'pop') {
+                    sfxPop.currentTime = 0;
+                    sfxPop.play();
+                } else if (type === 'correct') {
+                    sfxCorrect.currentTime = 0;
+                    sfxCorrect.play();
+                } else if (type === 'wrong') {
+                    sfxWrong.currentTime = 0;
+                    sfxWrong.play();
+                } else if (type === 'win') {
+                    sfxWin.currentTime = 0;
+                    sfxWin.play();
+                }
+            } catch (e) {
+                console.log("Audio Error:", e);
+            }
+        }
+
+        // NAVIGATION
+
+        // Fungsi baru untuk alur Topik -> Mode
+        function goToTopicSelect() {
+             if (!isMuted) {
+                 if (bgm.paused) bgm.play().catch(e => {});
+             }
+             
+             // Request Fullscreen
+             let elem = document.documentElement;
+             if (elem.requestFullscreen) {
+                 elem.requestFullscreen().catch(err => console.log(err));
+             } else if (elem.webkitRequestFullscreen) { 
+                 elem.webkitRequestFullscreen();
+             }
+
+             document.getElementById('titleScreen').style.display = 'none';
+             document.getElementById('modeScreen').style.display = 'none';
+             document.getElementById('gameOverScreen').style.display = 'none';
+             document.getElementById('topicScreen').classList.remove('hidden');
+             document.getElementById('topicScreen').style.display = 'flex';
+             gameState = 'TOPIC';
+        }
+
+        // Fungsi baru: Memilih Topik dulu
+        function selectTopic(topic) {
+            currentTopic = topic;
+            
+            // Pindah ke Mode Screen
+            document.getElementById('topicScreen').style.display = 'none';
+            document.getElementById('modeScreen').classList.remove('hidden');
+            document.getElementById('modeScreen').style.display = 'flex';
+            gameState = 'MODE';
+        }
+
+        // Fungsi baru: Memilih Mode dan Langsung Start
+        function startGameWithMode(mode) {
+            gameMode = mode;
+            // Topic sudah dipilih di selectTopic(), jadi langsung start
+            startGame();
+        }
+
+        function backToTitle() {
+            document.getElementById('modeScreen').style.display = 'none';
+            document.getElementById('topicScreen').style.display = 'none';
+            document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('titleScreen').style.display = 'flex';
+            gameState = 'TITLE';
+            stopGame();
+            
+            // NYALAKAN MUSIK KEMBALI saat ke Menu Utama
+            if (!isMuted) {
+                bgm.currentTime = 0;
+                bgm.play().catch(e => {});
+            }
+        }
+
+        // Modifikasi startGame agar bisa dipanggil tanpa argumen (karena topic sudah diset)
+        function startGame() {
+            // MATIKAN MUSIK SAAT GAME BERLANGSUNG
+            bgm.pause();
+            bgm.currentTime = 0;
+
+            document.getElementById('modeScreen').style.display = 'none';
+            document.getElementById('gameUI').classList.remove('hidden');
+            document.getElementById('gameUI').style.display = 'flex';
+            
+            // UI Setup
+            if (gameMode === 2) {
+                document.getElementById('p2ScoreBox').classList.remove('hidden');
+                document.getElementById('splitDivider').classList.remove('hidden');
+                document.getElementById('p1ScoreBox').classList.remove('border-blue-400');
+                document.getElementById('p1ScoreBox').classList.add('border-blue-500', 'bg-blue-50');
+            } else {
+                document.getElementById('p2ScoreBox').classList.add('hidden');
+                document.getElementById('splitDivider').classList.add('hidden');
+                document.getElementById('p1ScoreBox').classList.add('border-blue-400');
+            }
+
+            // Reset Logic
+            scoreP1 = 0;
+            scoreP2 = 0;
+            updateScoreUI();
+            balloons = [];
+            particles = [];
+            
+            topicQuestions = [...gameData[currentTopic]]; // Gunakan currentTopic global
+            shuffleArray(topicQuestions);
+            questionIndex = 0;
+            
+            nextQuestion();
+            
+            gameState = 'PLAYING';
+            lastSpawn = Date.now();
+            animate();
+        }
+
+        function stopGame() {
+            cancelAnimationFrame(animationId);
+            document.getElementById('gameUI').style.display = 'none';
+        }
+
+        function endGame() {
+            stopGame();
+            
+            bgm.pause(); 
+            playSound('win');
+
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            document.getElementById('gameOverScreen').style.display = 'flex';
+            
+            document.getElementById('finalScoreP1').innerText = scoreP1;
+            
+            const finalP2 = document.getElementById('finalScoreP2Container');
+            if(gameMode === 2) {
+                finalP2.classList.remove('hidden');
+                document.getElementById('finalScoreP2').innerText = scoreP2;
+            } else {
+                finalP2.classList.add('hidden');
+            }
+            gameState = 'GAMEOVER';
+        }
+
+        function updateScoreUI() {
+            document.getElementById('scoreP1').innerText = scoreP1;
+            document.getElementById('scoreP2').innerText = scoreP2;
+        }
+
+        function nextQuestion() {
+            if (questionIndex >= topicQuestions.length) {
+                endGame();
+                return;
+            }
+
+            currentQuestion = topicQuestions[questionIndex];
+            document.getElementById('questionText').innerText = currentQuestion.q;
+            questionIndex++;
+            
+            isTransitioning = true;
+            setTimeout(() => { isTransitioning = false; }, 500);
+        }
+
+        // GAME LOOP
+        function spawnBalloon() {
+            if (isTransitioning || !currentQuestion) return;
+
+            const hasCorrect = balloons.some(b => b.isCorrect);
+            const shouldBeCorrect = !hasCorrect || Math.random() < 0.3;
+
+            let text, isCorrect;
+            
+            if (shouldBeCorrect) {
+                text = currentQuestion.a;
+                isCorrect = true;
+            } else {
+                text = currentQuestion.w[Math.floor(Math.random() * currentQuestion.w.length)];
+                isCorrect = false;
+            }
+
+            const radius = 40 + Math.random() * 20; 
+            const speed = 1.5 + Math.random() * 2;
+            const color = balloonColors[Math.floor(Math.random() * balloonColors.length)];
+
+            if (gameMode === 2) {
+                // P1 Balloon
+                balloons.push(new Balloon(
+                    radius + Math.random() * (width/2 - radius*2), 
+                    height + radius, 
+                    speed, color, text, isCorrect, 1
+                ));
+                // P2 Balloon
+                balloons.push(new Balloon(
+                    width/2 + radius + Math.random() * (width/2 - radius*2), 
+                    height + radius, 
+                    speed, color, text, isCorrect, 2
+                ));
+            } else {
+                // 1P Balloon
+                const x = radius + Math.random() * (width - radius * 2);
+                balloons.push(new Balloon(x, height + radius, speed, color, text, isCorrect, 0));
+            }
+        }
+
+        class Balloon {
+            constructor(x, y, speed, color, text, isCorrect, owner) {
+                this.x = x;
+                this.y = y;
+                this.radius = 50;
+                this.speed = speed;
+                this.color = color;
+                this.text = text;
+                this.isCorrect = isCorrect;
+                this.owner = owner; 
+                this.markedForDeletion = false;
+                this.wobble = Math.random() * Math.PI * 2;
+            }
+
+            update() {
+                this.y -= this.speed;
+                this.wobble += 0.05;
+                this.x += Math.sin(this.wobble) * 0.5;
+                if (this.y < -100) this.markedForDeletion = true;
+            }
+
+            draw(ctx) {
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y + this.radius);
+                ctx.quadraticCurveTo(this.x + Math.sin(this.wobble)*10, this.y + this.radius + 40, this.x, this.y + this.radius + 80);
+                ctx.strokeStyle = '#888';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.ellipse(this.x - this.radius*0.3, this.y - this.radius*0.3, this.radius/4, this.radius/6, Math.PI/4, 0, Math.PI*2);
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.fill();
+                
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 18px Fredoka';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.text, this.x, this.y);
+
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+                ctx.stroke();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.radius = Math.random() * 5 + 2;
+                this.dx = (Math.random() - 0.5) * 10;
+                this.dy = (Math.random() - 0.5) * 10;
+                this.color = color;
+                this.life = 1.0;
+            }
+            update() {
+                this.x += this.dx;
+                this.y += this.dy;
+                this.dy += 0.2; 
+                this.life -= 0.02;
+            }
+            draw(ctx) {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        function animate() {
+            if (gameState !== 'PLAYING') return;
+
+            ctx.clearRect(0, 0, width, height);
+
+            if (bgLoaded) {
+                 ctx.drawImage(gameBg, 0, 0, width, height);
+            } else {
+                 ctx.fillStyle = "#f0fdf4";
+                 ctx.fillRect(0,0,width,height);
+            }
+
+            if (Date.now() - lastSpawn > spawnInterval) {
+                spawnBalloon();
+                lastSpawn = Date.now();
+                if(spawnInterval > 800) spawnInterval -= 10;
+            }
+
+            balloons.forEach(b => {
+                b.update();
+                b.draw(ctx);
+            });
+            balloons = balloons.filter(b => !b.markedForDeletion);
+
+            particles.forEach(p => {
+                p.update();
+                p.draw(ctx);
+            });
+            particles = particles.filter(p => p.life > 0);
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        // INPUT
+        canvas.addEventListener('pointerdown', handleInput);
+
+        function handleInput(e) {
+            if (gameState !== 'PLAYING') return;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            for (let i = balloons.length - 1; i >= 0; i--) {
+                const b = balloons[i];
+                const dist = Math.hypot(b.x - x, b.y - y);
+
+                if (dist < b.radius + 10) { 
+                    let isValidClick = true;
+                    if (gameMode === 2) {
+                        const touchSide = x < width/2 ? 1 : 2;
+                        if (b.owner !== touchSide) isValidClick = false; 
+                    }
+
+                    if (isValidClick) {
+                        processHit(b, i, x < width/2 ? 1 : 2);
+                        return; 
+                    }
+                }
+            }
+        }
+
+        function processHit(balloon, index, playerNum) {
+            playSound('pop');
+            
+            // Create particles
+            for(let k=0; k<15; k++) {
+                particles.push(new Particle(balloon.x, balloon.y, balloon.color));
+            }
+
+            balloons.splice(index, 1);
+
+            if (balloon.isCorrect) {
+                playSound('correct');
+                if (gameMode === 1) scoreP1 += 10;
+                else {
+                    if (playerNum === 1) scoreP1 += 10;
+                    else scoreP2 += 10;
+                }
+                updateScoreUI();
+                setTimeout(nextQuestion, 500);
+            } else {
+                playSound('wrong');
+                if (gameMode === 1) scoreP1 = Math.max(0, scoreP1 - 5);
+                else {
+                    if (playerNum === 1) scoreP1 = Math.max(0, scoreP1 - 5);
+                    else scoreP2 = Math.max(0, scoreP2 - 5);
+                }
+                updateScoreUI();
+            }
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+    </script>
+</body>
+</html>
